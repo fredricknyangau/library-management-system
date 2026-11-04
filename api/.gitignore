@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Keep local environment variables out of version control, but retain the template.
+.env*
+!.env.example
+
+# Generated Prisma client
+src/generated/
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store

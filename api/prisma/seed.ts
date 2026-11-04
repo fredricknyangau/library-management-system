@@ -1,0 +1,60 @@
+import 'dotenv/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient, Role } from '../src/generated/prisma/client.js';
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL as string }),
+});
+
+const genres = ['African Literature', 'Science Fiction', 'Computer Science', 'Biography & Memoir'];
+
+type SeedBook = { title: string; author: string; publishedYear: number; genre: string };
+
+const books: SeedBook[] = [
+  { title: 'Things Fall Apart', author: 'Chinua Achebe', publishedYear: 1958, genre: 'African Literature' },
+  { title: 'Weep Not, Child', author: "Ngũgĩ wa Thiong'o", publishedYear: 1964, genre: 'African Literature' },
+  { title: 'The River Between', author: "Ngũgĩ wa Thiong'o", publishedYear: 1965, genre: 'African Literature' },
+  { title: 'A Grain of Wheat', author: "Ngũgĩ wa Thiong'o", publishedYear: 1967, genre: 'African Literature' },
+  { title: 'Half of a Yellow Sun', author: 'Chimamanda Ngozi Adichie', publishedYear: 2006, genre: 'African Literature' },
+  { title: 'Foundation', author: 'Isaac Asimov', publishedYear: 1951, genre: 'Science Fiction' },
+  { title: 'Dune', author: 'Frank Herbert', publishedYear: 1965, genre: 'Science Fiction' },
+  { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin', publishedYear: 1969, genre: 'Science Fiction' },
+  { title: 'Binti', author: 'Nnedi Okorafor', publishedYear: 2015, genre: 'Science Fiction' },
+  { title: 'The Pragmatic Programmer', author: 'Andrew Hunt & David Thomas', publishedYear: 1999, genre: 'Computer Science' },
+  { title: 'Clean Code', author: 'Robert C. Martin', publishedYear: 2008, genre: 'Computer Science' },
+  { title: 'Designing Data-Intensive Applications', author: 'Martin Kleppmann', publishedYear: 2017, genre: 'Computer Science' },
+  { title: 'Introduction to Algorithms', author: 'Cormen, Leiserson, Rivest, Stein', publishedYear: 1990, genre: 'Computer Science' },
+  { title: 'Long Walk to Freedom', author: 'Nelson Mandela', publishedYear: 1994, genre: 'Biography & Memoir' },
+  { title: 'Unbowed', author: 'Wangari Maathai', publishedYear: 2006, genre: 'Biography & Memoir' },
+  { title: 'Born a Crime', author: 'Trevor Noah', publishedYear: 2016, genre: 'Biography & Memoir' },
+];
+
+async function main(): Promise<void> {
+  for (const name of genres) {
+    await prisma.genre.upsert({ where: { name }, update: {}, create: { name } });
+  }
+
+  for (const b of books) {
+    const genre = { connect: { name: b.genre } };   // FK resolved via the unique genre name
+    await prisma.book.upsert({
+      where: { title_author: { title: b.title, author: b.author } }, // from @@unique([title, author])
+      update: { publishedYear: b.publishedYear, genre },
+      create: { title: b.title, author: b.author, publishedYear: b.publishedYear, genre },
+    });
+  }
+
+  await prisma.user.upsert({
+    where: { email: 'librarian@library.test' },
+    update: {},
+    create: { email: 'librarian@library.test', name: 'Head Librarian', role: Role.LIBRARIAN },
+  });
+
+  const [g, bk] = await Promise.all([prisma.genre.count(), prisma.book.count()]);
+  console.log(`Seeded ${g} genres, ${bk} books`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
