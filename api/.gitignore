@@ -14,3 +14,9 @@ src/generated/
 *.log
 npm-debug.log*
 .DS_Store
+
+# AI tool skill files added by prisma init
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
