@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { hash } from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role } from '../src/generated/prisma/client.js';
 const prisma = new PrismaClient({
@@ -33,19 +34,21 @@ async function main(): Promise<void> {
     await prisma.genre.upsert({ where: { name }, update: {}, create: { name } });
   }
 
-  for (const b of books) {
+  for (const [i, b] of books.entries()) {
+    const isbn = `SEED-${String(i + 1).padStart(4, '0')}`;
     const genre = { connect: { name: b.genre } };   // FK resolved via the unique genre name
     await prisma.book.upsert({
       where: { title_author: { title: b.title, author: b.author } }, // from @@unique([title, author])
       update: { publishedYear: b.publishedYear, genre },
-      create: { title: b.title, author: b.author, publishedYear: b.publishedYear, genre },
+      create: { title: b.title, author: b.author, isbn, publishedYear: b.publishedYear, genre },
     });
   }
 
+  const password = await hash(process.env.SEED_LIBRARIAN_PASSWORD ?? 'ChangeMe123!', 12);
   await prisma.user.upsert({
     where: { email: 'librarian@library.test' },
-    update: {},
-    create: { email: 'librarian@library.test', name: 'Head Librarian', role: Role.LIBRARIAN },
+    update: { password },
+    create: { email: 'librarian@library.test', name: 'Head Librarian', password, role: Role.LIBRARIAN },
   });
 
   const [g, bk] = await Promise.all([prisma.genre.count(), prisma.book.count()]);
