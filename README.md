@@ -52,9 +52,10 @@ cp .env.example .env
 
 ```bash
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require"
+JWT_SECRET="replace-with-a-random-secret-at-least-32-characters-long"
 ```
 
-`.env` is gitignored, so real credentials are never committed.
+Generate a unique JWT secret for your environment (for example, with `openssl rand -hex 32`) and replace the placeholder. `.env` is gitignored, so real credentials are never committed.
 
 ### 3. Run migrations and generate the client
 
