@@ -18,20 +18,38 @@ I come from writing raw SQL and explicit migrations, so this was my first time u
 ```
 library-management-system/
 ├── README.md
-└── api/
-    ├── prisma/
-    │   ├── schema.prisma        # data model: Role, User, Genre, Book, Review
-    │   ├── seed.ts              # inserts 4 genres, 16 books, 1 librarian
-    │   └── migrations/          # generated SQL migrations (committed)
-    ├── prisma7.config.ts        # Prisma config: schema path, migrations, seed, DATABASE_URL
+├── api/
+│   ├── prisma/
+│   │   ├── schema.prisma        # data model: Role, User, Genre, Book, Review
+│   │   ├── seed.ts              # inserts 4 genres, 16 books, 1 librarian
+│   │   └── migrations/          # generated SQL migrations (committed)
+│   ├── prisma7.config.ts        # Prisma config: schema path, migrations, seed, DATABASE_URL
+│   ├── src/
+│   │   ├── prisma/
+│   │   │   ├── prisma.service.ts   # extends PrismaClient, connects on module init
+│   │   │   └── prisma.module.ts    # global module so any feature can inject PrismaService
+│   │   ├── generated/prisma/       # generated Prisma client (gitignored)
+│   │   └── app.module.ts
+│   └── .env.example
+└── client/
     ├── src/
-    │   ├── prisma/
-    │   │   ├── prisma.service.ts   # extends PrismaClient, connects on module init
-    │   │   └── prisma.module.ts    # global module so any feature can inject PrismaService
-    │   ├── generated/prisma/       # generated Prisma client (gitignored)
-    │   └── app.module.ts
+    │   ├── components/          # catalog cards, search, genre filter, and grid
+    │   └── pages/               # catalog and book-detail routes
     └── .env.example
 ```
+
+## Frontend
+
+The React/Vite catalog reads books and genres from the API. Copy the client env template, set `VITE_API_URL` to the API origin (default: `http://localhost:3000`), then start the client:
+
+```bash
+cd client
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Start the API separately as described below. Search is debounced, and the catalog supports genre filtering, pagination, and individual book detail pages.
 
 ## Getting started
 

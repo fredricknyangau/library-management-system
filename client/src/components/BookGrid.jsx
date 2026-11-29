@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiGet } from '../lib/api.js';
 import BookCard from './BookCard.jsx';
 
@@ -18,7 +18,7 @@ function SkeletonGrid() {
   );
 }
 
-export default function BookGrid({ genreId, search, sort }) {
+export default function BookGrid({ genreId, search }) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ status: 'loading', books: [], meta: null });
   const [retry, setRetry] = useState(0);
@@ -37,12 +37,6 @@ export default function BookGrid({ genreId, search, sort }) {
     return () => ctrl.abort();
   }, [genreId, search, page, retry]);
 
-  // The API orders by title; author sort applies within the current page only.
-  const books = useMemo(() => {
-    if (sort !== 'author') return state.books;
-    return [...state.books].sort((a, b) => a.author.localeCompare(b.author));
-  }, [state.books, sort]);
-
   if (state.status === 'loading' && state.books.length === 0) return <SkeletonGrid />;
 
   if (state.status === 'error') {
@@ -54,7 +48,7 @@ export default function BookGrid({ genreId, search, sort }) {
     );
   }
 
-  if (books.length === 0) {
+  if (state.books.length === 0) {
     return <p className="state">No books match your search.</p>;
   }
 
@@ -63,7 +57,7 @@ export default function BookGrid({ genreId, search, sort }) {
     <>
       <p className="muted">{total} book{total === 1 ? '' : 's'}</p>
       <div className="grid" style={{ opacity: state.status === 'loading' ? 0.5 : 1 }}>
-        {books.map((book) => (
+        {state.books.map((book) => (
           <BookCard key={book.id} book={book} />
         ))}
       </div>
