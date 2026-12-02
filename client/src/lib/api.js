@@ -62,3 +62,24 @@ export async function apiPost(path, body = {}, signal) {
   }
   return res.json();
 }
+
+export async function apiPatch(path, body = {}, signal) {
+  if (!API_URL) {
+    throw new Error('VITE_API_URL is not configured');
+  }
+
+  const url = new URL(path, API_URL);
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return res.json();
+}

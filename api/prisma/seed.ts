@@ -51,8 +51,24 @@ async function main(): Promise<void> {
     create: { email: 'librarian@library.test', name: 'Head Librarian', password, role: Role.LIBRARIAN },
   });
 
-  const [g, bk] = await Promise.all([prisma.genre.count(), prisma.book.count()]);
-  console.log(`Seeded ${g} genres, ${bk} books`);
+  const spaces = [
+    { name: 'Quiet Study Room A', capacity: 4, location: '1st Floor, East Wing' },
+    { name: 'Group Collaboration Room B', capacity: 8, location: '2nd Floor, North Wing' },
+    { name: 'Media & Audio Lab C', capacity: 2, location: '2nd Floor, Media Center' },
+    { name: 'Reading Pod D', capacity: 1, location: '1st Floor, Quiet Zone' },
+    { name: 'Conference Room E', capacity: 12, location: '3rd Floor, West Wing' },
+  ];
+
+  for (const s of spaces) {
+    await prisma.space.upsert({
+      where: { name: s.name },
+      update: { capacity: s.capacity, location: s.location },
+      create: s,
+    });
+  }
+
+  const [g, bk, sp] = await Promise.all([prisma.genre.count(), prisma.book.count(), prisma.space.count()]);
+  console.log(`Seeded ${g} genres, ${bk} books, ${sp} spaces`);
 }
 
 main()

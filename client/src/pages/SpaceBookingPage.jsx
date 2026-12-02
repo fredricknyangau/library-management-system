@@ -1,13 +1,5 @@
-import { useState } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
-
-const SPACES = [
-  { id: 'quiet-study-a', name: 'Quiet Study Room A (4 seats)' },
-  { id: 'group-collab-b', name: 'Group Collaboration Room B (8 seats)' },
-  { id: 'media-lab-c', name: 'Media & Audio Lab C (2 seats)' },
-  { id: 'reading-pod-d', name: 'Reading Pod D (1 seat)' },
-  { id: 'conference-e', name: 'Conference Room E (12 seats)' },
-];
+import { useEffect, useState } from 'react';
+import { apiGet, apiPost } from '../lib/api.js';
 
 function getTodayIso() {
   const now = new Date();
@@ -17,33 +9,39 @@ function getTodayIso() {
   return `${y}-${m}-${d}`;
 }
 
-function bookingsStorageKey(userId) {
-  return `spaceBookings:user:${userId ?? 'guest'}`;
-}
-
-function readBookings(userId) {
-  try {
-    const raw = localStorage.getItem(bookingsStorageKey(userId));
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function SpaceBookingPage() {
-  const { user } = useAuth();
   const today = getTodayIso();
 
-  const [space, setSpace] = useState(SPACES[0].id);
+  const [spaces, setSpaces] = useState([]);
+  const [space, setSpace] = useState('');
   const [date, setDate] = useState(today);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:00');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [bookings, setBookings] = useState(() => readBookings(user?.id));
+  const [bookings, setBookings] = useState([]);
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    const ctrl = new AbortController();
+    Promise.all([
+      apiGet('/bookings/spaces', {}, ctrl.signal),
+      apiGet('/bookings/my', {}, ctrl.signal),
+    ])
+      .then(([spaceList, myBookings]) => {
+        setSpaces(spaceList);
+        if (spaceList.length > 0) {
+          setSpace(String(spaceList[0].id));
+        }
+        setBookings(myBookings);
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setError(err.message || 'Could not load spaces.');
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setConfirmation('');
@@ -61,25 +59,25 @@ export default function SpaceBookingPage() {
       return;
     }
 
-    const selectedSpace = SPACES.find((s) => s.id === space);
-    const nextBooking = {
-      id: Date.now(),
-      spaceId: space,
-      spaceName: selectedSpace?.name ?? space,
-      date,
-      startTime,
-      endTime,
-    };
+    const startIso = new Date(`${date}T${startTime}:00`).toISOString();
+    const endIso = new Date(`${date}T${endTime}:00`).toISOString();
 
-    const updated = [nextBooking, ...bookings];
-    setBookings(updated);
+    setSubmitting(true);
     try {
-      localStorage.setItem(bookingsStorageKey(user?.id), JSON.stringify(updated));
-    } catch {
-      // Ignore storage errors.
+      const created = await apiPost('/bookings', {
+        spaceId: Number(space),
+        startTime: startIso,
+        endTime: endIso,
+      });
+      setBookings((prev) => [created, ...prev]);
+      setConfirmation(
+        `Booked ${created.space?.name ?? `Space #${created.spaceId}`} on ${date} from ${startTime} to ${endTime}.`,
+      );
+    } catch (err) {
+      setError(err.message || 'Could not create booking.');
+    } finally {
+      setSubmitting(false);
     }
-
-    setConfirmation(`Booked ${nextBooking.spaceName} on ${date} from ${startTime} to ${endTime}.`);
   }
 
   return (
@@ -109,12 +107,17 @@ export default function SpaceBookingPage() {
               value={space}
               onChange={(e) => setSpace(e.target.value)}
               required
+              disabled={spaces.length === 0}
             >
-              {SPACES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              {spaces.length === 0 ? (
+                <option value="">Loading spaces…</option>
+              ) : (
+                spaces.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.name} ({s.capacity} seat{s.capacity === 1 ? '' : 's'})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -157,24 +160,25 @@ export default function SpaceBookingPage() {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary">
-            Confirm Booking
+          <button type="submit" className="btn-primary" disabled={submitting || spaces.length === 0}>
+            {submitting ? 'Booking…' : 'Confirm Booking'}
           </button>
         </form>
       </section>
 
       {bookings.length > 0 && (
         <section className="card form-card">
-          <h2>Your Upcoming Bookings</h2>
+          <h2>Your Bookings</h2>
           <ul className="item-list">
             {bookings.map((b) => (
               <li key={b.id} className="item-row">
                 <div>
-                  <strong>{b.spaceName}</strong>
+                  <strong>{b.space?.name ?? `Space #${b.spaceId}`}</strong>
                   <p className="muted">
-                    {b.date} · {b.startTime} – {b.endTime}
+                    {new Date(b.startTime).toLocaleString()} – {new Date(b.endTime).toLocaleTimeString()}
                   </p>
                 </div>
+                <span className="badge">{b.status}</span>
               </li>
             ))}
           </ul>

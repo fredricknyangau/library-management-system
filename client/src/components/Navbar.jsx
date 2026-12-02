@@ -32,6 +32,12 @@ export default function Navbar() {
               {count}
             </span>
           </NavLink>
+          {user?.role === 'LIBRARIAN' && (
+            <>
+              <NavLink to="/admin/borrow-requests">Admin Requests</NavLink>
+              <NavLink to="/admin/bookings">Admin Bookings</NavLink>
+            </>
+          )}
         </div>
 
         <div className="nav-auth">
