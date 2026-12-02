@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext.jsx';
 import { apiGet } from '../lib/api.js';
 
 export default function BookDetail() {
   const { id } = useParams();
   const [state, setState] = useState({ status: 'loading' });
+  const { addBook, removeBook, hasBook } = useReadingList();
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -42,6 +44,22 @@ export default function BookDetail() {
   }
 
   const { book } = state;
+  const inList = hasBook(book.id);
+
+  function toggleReadingList() {
+    if (inList) {
+      removeBook(book.id);
+    } else {
+      addBook({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        isbn: book.isbn,
+        genre: book.genre,
+      });
+    }
+  }
+
   return (
     <article>
       {back}
@@ -54,6 +72,15 @@ export default function BookDetail() {
           <dt>Published</dt><dd>{book.publishedYear ?? '—'}</dd>
           <dt>Copies</dt><dd>{book.totalCopies}</dd>
         </dl>
+        <div className="actions-row">
+          <button
+            type="button"
+            className={inList ? 'btn-secondary' : 'btn-primary'}
+            onClick={toggleReadingList}
+          >
+            {inList ? 'Remove from Reading List' : 'Add to Reading List'}
+          </button>
+        </div>
       </div>
     </article>
   );
